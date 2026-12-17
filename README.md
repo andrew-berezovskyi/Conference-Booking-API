@@ -1,172 +1,99 @@
 # Conference Room Booking API
 
-Backend API для керування конференц-залами, пошуку вільного часу, бронювання, автоматичного розрахунку вартості та бізнес-аналітики. Реалізація відповідає вимогам `BackendTZ.pdf` і працює лише на стандартній бібліотеці Python 3.12 - без обов'язкового встановлення сторонніх пакетів.
+[![CI](https://github.com/andrew-berezovskyi/Conference-Booking-API/actions/workflows/ci.yml/badge.svg)](https://github.com/andrew-berezovskyi/Conference-Booking-API/actions/workflows/ci.yml)
 
-## Реалізовано
+A Python and SQLite backend for managing conference rooms, finding available rooms, booking time slots, and reporting revenue and utilization. This educational project uses the Python standard library for the application and tests.
 
-- додавання, перегляд, часткове редагування та безпечне видалення (деактивація) залу;
-- початкові зали А, B, C та послуги «Проєктор», «Wi-Fi», «Звук»;
-- пошук залів за інтервалом і мінімальною місткістю;
-- атомарне створення бронювання без часових перетинів;
-- бронювання за `starts_at` + `ends_at` або за `starts_at` + `duration_minutes`;
-- погодинний/похвилинний розрахунок тарифу та деталізація суми;
-- одноразове додавання вартості вибраних послуг;
-- звіт про дохід, середній чек, завантаження залів та популярність послуг;
-- OpenAPI 3.1 і Swagger UI;
-- API-key для операцій, що змінюють дані, та звітів;
-- валідація JSON, часових поясів, сум, email і бізнес-обмежень;
-- rate limiting, security headers, request ID, безпечні SQL-параметри;
-- SQLite, Docker, health check, CI та автоматичні тести.
+## Quick start
 
-## Тарифні правила
-
-| Час | Коефіцієнт | Правило |
-|---|---:|---|
-| 06:00-09:00 | 0.90 | ранкова знижка 10% |
-| 09:00-12:00 | 1.00 | стандартний тариф |
-| 12:00-14:00 | 1.15 | пікова націнка 15% |
-| 14:00-18:00 | 1.00 | стандартний тариф |
-| 18:00-23:00 | 0.80 | вечірня знижка 20% |
-
-Якщо бронювання охоплює кілька діапазонів, час автоматично розбивається на сегменти. Піковий тариф має пріоритет над стандартним. Обчислення виконуються в копійках, щоб уникнути похибок `float`. Дозволений інтервал - у межах одного календарного дня з 06:00 до 23:00, а ISO 8601 дата обов'язково повинна містити часовий пояс.
-
-Приклад для залу А з 10:00 до 14:00: `2 × 2000 + 2 × 2000 × 1.15 = 8600 грн`.
-
-## Швидкий запуск
-
-Потрібен Python 3.12+.
+Use Python 3.12, the version configured in CI and the Docker image. From the repository root, set a local API key and run the entry point.
 
 ```bash
-cp .env.example .env
 export APP_API_KEY='replace-with-a-long-random-secret'
 python main.py
 ```
 
-API: <http://localhost:8000>
-Swagger UI: <http://localhost:8000/docs>
-OpenAPI JSON: <http://localhost:8000/openapi.json>
-Health check: <http://localhost:8000/health>
+In PowerShell, set the key with `$env:APP_API_KEY = 'replace-with-a-long-random-secret'` before running Python. Replace the example value. The Python server reads variables from the environment. Use [the example environment file](.env.example) as a reference.
 
-> `.env` наведено як шаблон; стандартна бібліотека Python не завантажує його автоматично. Перед запуском передайте змінні через оболонку, IDE або Docker Compose.
+Open [Swagger UI](http://localhost:8000/docs), download the [OpenAPI 3.1 contract](http://localhost:8000/openapi.json), or check [service health](http://localhost:8000/health). Swagger UI loads assets from a CDN. The service seeds three rooms and projector, Wi-Fi, and sound services on an empty database.
 
-### Docker
+To run the container locally, set `APP_API_KEY` in your shell or a local `.env` file, then run `docker compose up --build`. The Compose stack publishes port 8000 and stores SQLite data in the `conference_data` volume.
 
-```bash
-APP_API_KEY='replace-with-a-long-random-secret' docker compose up --build
-```
-
-Дані зберігаються в окремому Docker volume `conference_data`.
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `APP_HOST` | Listen address | `127.0.0.1` locally |
+| `APP_PORT` | HTTP port | `8000` |
+| `APP_DB_PATH` | SQLite file | `data/conference_rooms.db` |
+| `APP_API_KEY` | Key for protected routes | Development fallback |
+| `APP_RATE_LIMIT` | Requests per IP in a 60-second window | `120` |
 
 ## API
 
-| Метод | URL | Призначення | API key |
-|---|---|---|:---:|
-| `GET` | `/health` | стан сервісу | ні |
-| `GET` | `/api/v1/rooms` | список активних залів | ні |
-| `GET` | `/api/v1/rooms/{id}` | деталі залу | ні |
-| `POST` | `/api/v1/rooms` | створення залу | так |
-| `PATCH` | `/api/v1/rooms/{id}` | часткове оновлення | так |
-| `DELETE` | `/api/v1/rooms/{id}` | деактивація залу | так |
-| `GET` | `/api/v1/rooms/available` | пошук доступних залів | ні |
-| `POST` | `/api/v1/bookings` | створення бронювання | так |
-| `GET` | `/api/v1/bookings/{id}` | деталі бронювання | ні |
-| `GET` | `/api/v1/reports/business` | бізнес-звіт | так |
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/health` | Service health |
+| GET | `/api/v1/rooms` | List active rooms |
+| GET | `/api/v1/rooms/{id}` | Read room details |
+| POST | `/api/v1/rooms` | Create a room |
+| PATCH | `/api/v1/rooms/{id}` | Update selected room fields |
+| DELETE | `/api/v1/rooms/{id}` | Deactivate a room |
+| GET | `/api/v1/rooms/available` | Search by time and minimum capacity |
+| POST | `/api/v1/bookings` | Book a room and optional services |
+| GET | `/api/v1/bookings/{id}` | Read booking details |
+| GET | `/api/v1/reports/business` | Revenue, average booking value, room utilization, and popular services |
 
-Захищені запити повинні містити заголовок `X-API-Key`.
-
-### Створити зал
+Write operations and the business report require the `X-API-Key` header. Try these local requests with fictitious data. If needed, replace the example dates with a future window and align the report range with that window.
 
 ```bash
-curl -X POST http://localhost:8000/api/v1/rooms \
-  -H 'Content-Type: application/json' \
-  -H 'X-API-Key: replace-with-a-long-random-secret' \
-  -d '{
-    "name": "Зал D",
-    "capacity": 70,
-    "hourly_rate": 2500,
-    "services": [
-      {"name": "Проєктор", "price": 500},
-      {"name": "Відеозв’язок", "price": 900}
-    ]
-  }'
-```
+curl 'http://localhost:8000/api/v1/rooms/available?start=2030-10-01T10%3A00%3A00%2B03%3A00&end=2030-10-01T14%3A00%3A00%2B03%3A00&capacity=50'
 
-### Знайти вільний зал
-
-```bash
-curl 'http://localhost:8000/api/v1/rooms/available?start=2026-10-01T10%3A00%3A00%2B03%3A00&end=2026-10-01T14%3A00%3A00%2B03%3A00&capacity=50'
-```
-
-### Створити бронювання
-
-```bash
 curl -X POST http://localhost:8000/api/v1/bookings \
   -H 'Content-Type: application/json' \
-  -H 'X-API-Key: replace-with-a-long-random-secret' \
+  -H "X-API-Key: $APP_API_KEY" \
   -d '{
     "room_id": 1,
-    "customer_name": "Іван Петренко",
-    "customer_email": "ivan@example.com",
-    "starts_at": "2026-10-01T10:00:00+03:00",
-    "ends_at": "2026-10-01T14:00:00+03:00",
+    "customer_name": "Taylor Example",
+    "customer_email": "taylor@example.com",
+    "starts_at": "2030-10-01T10:00:00+03:00",
+    "ends_at": "2030-10-01T14:00:00+03:00",
     "service_ids": [1, 2]
   }'
+
+curl 'http://localhost:8000/api/v1/reports/business?from=2030-10-01T00%3A00%3A00%2B03%3A00&to=2030-11-01T00%3A00%3A00%2B02%3A00' \
+  -H "X-API-Key: $APP_API_KEY"
 ```
 
-Відповідь містить `room_cost`, `services_cost`, `total_cost`, валюту `UAH` і `pricing_breakdown` по кожному тарифному сегменту. Усі поля `cost` у відповіді подані у гривнях.
+Room creation accepts `name`, `capacity`, `hourly_rate`, and an optional `services` array containing `name` and `price` pairs. A booking accepts an end time or `duration_minutes` and returns `room_cost`, `services_cost`, `total_cost`, `currency`, and a segment-by-segment `pricing_breakdown`.
 
-### Отримати бізнес-звіт
+## Pricing and booking rules
 
-```bash
-curl 'http://localhost:8000/api/v1/reports/business?from=2026-10-01T00%3A00%3A00%2B03%3A00&to=2026-11-01T00%3A00%3A00%2B02%3A00' \
-  -H 'X-API-Key: replace-with-a-long-random-secret'
-```
+| Time band | Hourly-rate multiplier |
+| --- | ---: |
+| 06:00–09:00 | 0.90 |
+| 09:00–12:00 | 1.00 |
+| 12:00–14:00 | 1.15 |
+| 14:00–18:00 | 1.00 |
+| 18:00–23:00 | 0.80 |
 
-## Технічні рішення
+Provide ISO 8601 timestamps with time-zone offsets and minute precision. New bookings must start in the future. A booking covers one room on one calendar day from 06:00 through 23:00. The pricing module splits a booking at rate boundaries and calculates fractional hours in minor currency units. For room A at UAH 2,000 per hour, 10:00–14:00 costs UAH 8,600 before services. Each service is charged once. Later catalog price changes preserve the price stored on existing bookings.
 
-Код поділений на чіткі рівні:
+SQLite checks for an overlapping confirmed booking and inserts the new booking inside the same `BEGIN IMMEDIATE` transaction. Adjacent slots may share an endpoint. Room deletion deactivates a room and preserves its history, and future confirmed bookings prevent deactivation.
 
-- `http_api.py` - HTTP, маршрути, безпека та єдиний формат помилок;
-- `service.py` - сценарії використання і валідація бізнес-входів;
-- `pricing.py` - незалежний модуль тарифного розрахунку;
-- `repository.py` - SQL та атомарні транзакції;
-- `database.py` - схема, індекси й початкові дані;
-- `openapi.py` - документація контракту.
+## Code and tests
 
-Бронювання створюється всередині `BEGIN IMMEDIATE`: перевірка конфлікту і запис є однією транзакцією. Умова перетину інтервалів: `existing.start < requested.end AND existing.end > requested.start`; суміжні бронювання дозволені. «Видалення» залу є м'яким, а зал з майбутнім підтвердженим бронюванням деактивувати не можна. Це зберігає історію для фінансових звітів.
-
-### Масштабування
-
-Для production-навантаження SQLite можна замінити на PostgreSQL, не змінюючи HTTP і тарифний рівні. Наступні логічні розширення: JWT/RBAC, скасування бронювань, платежі, recurring bookings, Redis rate limiter, idempotency key, пагінація та фонові задачі.
-
-## Тестування
+- [HTTP handler](app/http_api.py) routes requests, validates the API key for protected routes, and maps errors to JSON responses.
+- [Service layer](app/service.py) validates inputs and coordinates use cases.
+- [Pricing module](app/pricing.py) calculates tariff segments.
+- [Repository](app/repository.py) handles parameterized SQL and transactions. [Database setup](app/database.py) defines schema and seed data.
+- [OpenAPI module](app/openapi.py) defines the API contract and Swagger UI.
 
 ```bash
+python -m compileall -q app main.py
 python -m unittest discover -v
-# або
-make check
 ```
 
-Тести перевіряють початкові дані, ранкову знижку, пікову націнку, похвилинний розрахунок, відхилення переходу через добу, повну вартість із послугами, конфліктні та суміжні бронювання. GitHub Actions запускає компіляцію й тести для кожного push та pull request.
+`make check` runs the same checks when Make is available. CI uses Python 3.12. The [pricing tests](tests/test_pricing.py) and [service tests](tests/test_service.py) cover tariff boundaries, validation, seed data, services, and overlapping or adjacent bookings.
 
-## Конфігурація
+## Project status
 
-| Змінна | Типове значення | Опис |
-|---|---|---|
-| `APP_HOST` | `127.0.0.1` | адреса прослуховування |
-| `APP_PORT` | `8000` | порт |
-| `APP_DB_PATH` | `data/conference_rooms.db` | шлях до SQLite |
-| `APP_API_KEY` | dev-ключ | секрет захищених операцій; у production обов'язково змінити |
-| `APP_RATE_LIMIT` | `120` | запитів з однієї IP за 60 секунд |
-
-## Бізнес-припущення
-
-- ціна послуги додається один раз до бронювання, а не за кожну годину;
-- усі вказані суми - гривні, API повертає `currency: UAH` для бронювання;
-- доступність визначається лише підтвердженими бронюваннями;
-- в одному запиті можна бронювати лише один зал і один календарний день;
-- глобальна ціна однойменної послуги оновлюється при зміні конфігурації залу; ціна вже створеного бронювання зберігається як незмінний snapshot.
-
-## Ліцензія
-
-Навчальний проєкт. Використання - за погодженням з автором репозиторію.
+The repository demonstrates a single-process reference implementation with SQLite, an in-process rate limiter, and shared-key protection for selected endpoints. User accounts, role-based access, payments, and recurring bookings are possible extensions. The original project documentation asks users to coordinate reuse with the author.
