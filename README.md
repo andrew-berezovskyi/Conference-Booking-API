@@ -1,6 +1,6 @@
 # Conference Room Booking API
 
-[![CI](https://github.com/andrew-berezovskyi/conference-room-booking-api/actions/workflows/ci.yml/badge.svg)](https://github.com/andrew-berezovskyi/conference-room-booking-api/actions/workflows/ci.yml)
+[![CI](https://github.com/andrew-berezovskyi/Conference-Booking-API/actions/workflows/ci.yml/badge.svg)](https://github.com/andrew-berezovskyi/Conference-Booking-API/actions/workflows/ci.yml)
 
 A Python and SQLite backend for managing conference rooms, finding available rooms, booking time slots, and reporting revenue and utilization. This educational project uses the Python standard library for the application and tests.
 
