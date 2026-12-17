@@ -42,10 +42,10 @@ To run the container locally, set `APP_API_KEY` in your shell or a local `.env` 
 | GET | `/api/v1/bookings/{id}` | Read booking details |
 | GET | `/api/v1/reports/business` | Revenue, average booking value, room utilization, and popular services |
 
-Write operations and the business report require the `X-API-Key` header. Try these local requests with fictitious data.
+Write operations and the business report require the `X-API-Key` header. Try these local requests with fictitious data. If needed, replace the example dates with a future window and align the report range with that window.
 
 ```bash
-curl 'http://localhost:8000/api/v1/rooms/available?start=2026-10-01T10%3A00%3A00%2B03%3A00&end=2026-10-01T14%3A00%3A00%2B03%3A00&capacity=50'
+curl 'http://localhost:8000/api/v1/rooms/available?start=2030-10-01T10%3A00%3A00%2B03%3A00&end=2030-10-01T14%3A00%3A00%2B03%3A00&capacity=50'
 
 curl -X POST http://localhost:8000/api/v1/bookings \
   -H 'Content-Type: application/json' \
@@ -54,12 +54,12 @@ curl -X POST http://localhost:8000/api/v1/bookings \
     "room_id": 1,
     "customer_name": "Taylor Example",
     "customer_email": "taylor@example.com",
-    "starts_at": "2026-10-01T10:00:00+03:00",
-    "ends_at": "2026-10-01T14:00:00+03:00",
+    "starts_at": "2030-10-01T10:00:00+03:00",
+    "ends_at": "2030-10-01T14:00:00+03:00",
     "service_ids": [1, 2]
   }'
 
-curl 'http://localhost:8000/api/v1/reports/business?from=2026-10-01T00%3A00%3A00%2B03%3A00&to=2026-11-01T00%3A00%3A00%2B02%3A00' \
+curl 'http://localhost:8000/api/v1/reports/business?from=2030-10-01T00%3A00%3A00%2B03%3A00&to=2030-11-01T00%3A00%3A00%2B02%3A00' \
   -H "X-API-Key: $APP_API_KEY"
 ```
 
@@ -75,7 +75,7 @@ Room creation accepts `name`, `capacity`, `hourly_rate`, and an optional `servic
 | 14:00–18:00 | 1.00 |
 | 18:00–23:00 | 0.80 |
 
-Provide ISO 8601 timestamps with time-zone offsets. A booking covers one room on one calendar day from 06:00 through 23:00. The pricing module splits a booking at rate boundaries and calculates fractional hours in minor currency units. For room A at UAH 2,000 per hour, 10:00–14:00 costs UAH 8,600 before services. Each service is charged once. Later catalog price changes preserve the price stored on existing bookings.
+Provide ISO 8601 timestamps with time-zone offsets and minute precision. New bookings must start in the future. A booking covers one room on one calendar day from 06:00 through 23:00. The pricing module splits a booking at rate boundaries and calculates fractional hours in minor currency units. For room A at UAH 2,000 per hour, 10:00–14:00 costs UAH 8,600 before services. Each service is charged once. Later catalog price changes preserve the price stored on existing bookings.
 
 SQLite checks for an overlapping confirmed booking and inserts the new booking inside the same `BEGIN IMMEDIATE` transaction. Adjacent slots may share an endpoint. Room deletion deactivates a room and preserves its history, and future confirmed bookings prevent deactivation.
 
