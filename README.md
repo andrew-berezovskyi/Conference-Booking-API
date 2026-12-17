@@ -1,5 +1,7 @@
 # Conference Room Booking API
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 [![CI](https://github.com/andrew-berezovskyi/Conference-Booking-API/actions/workflows/ci.yml/badge.svg)](https://github.com/andrew-berezovskyi/Conference-Booking-API/actions/workflows/ci.yml)
 
 A Python and SQLite backend for managing conference rooms, finding available rooms, booking time slots, and reporting revenue and utilization. This educational project uses the Python standard library for the application and tests.
@@ -96,4 +98,8 @@ python -m unittest discover -v
 
 ## Project status
 
-The repository demonstrates a single-process reference implementation with SQLite, an in-process rate limiter, and shared-key protection for selected endpoints. User accounts, role-based access, payments, and recurring bookings are possible extensions. The original project documentation asks users to coordinate reuse with the author.
+The repository demonstrates a single-process reference implementation with SQLite, an in-process rate limiter, and shared-key protection for selected endpoints. User accounts, role-based access, payments, and recurring bookings are possible extensions.
+
+## License
+
+The original application code and accompanying documentation are available under the [MIT License](LICENSE). Swagger UI is loaded from a CDN under its own [Apache 2.0 license](https://github.com/swagger-api/swagger-ui/blob/main/LICENSE). Python, SQLite and any container images retain their applicable terms.
